@@ -181,8 +181,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         errorLine.title = message ?? ""
         errorLine.isHidden = message == nil
         refreshItem.isEnabled = account != nil && request == nil
-        item.button?.toolTip = ["Waibee · Personal Balance", statusLine.title, message].compactMap { $0 }.joined(separator: "\n")
         item.button?.setAccessibilityLabel("Waibee · \(item.button?.title ?? title)")
+        let help = ["Waibee · Personal Balance", statusLine.title, message].compactMap { $0 }.joined(separator: "\n")
+        item.button?.setAccessibilityHelp(help)
     }
 
     @objc private func connect() {
