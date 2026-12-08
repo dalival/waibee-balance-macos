@@ -69,7 +69,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(statusLine)
         menu.addItem(errorLine)
         menu.addItem(.separator())
-        refreshItem = add("Fetch", #selector(refresh))
+        refreshItem = add("Fetch", #selector(refresh), keyEquivalent: "r")
         let intervalItem = menu.addItem(withTitle: "Autofetch", action: nil, keyEquivalent: "")
         intervalItem.submenu = intervalMenu
         for (minutes, title) in zip(intervals, ["1 min", "5 min", "15 min", "30 min", "1 hour", "Off"]) {
@@ -80,13 +80,13 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Connect session...", #selector(connect))
         menu.addItem(.separator())
         add("Uninstall app", #selector(uninstall))
-        add("Quit Waibee Balance", #selector(quit))
+        add("Quit Waibee Balance", #selector(quit), keyEquivalent: "q")
         menu.delegate = self
     }
 
     @discardableResult
-    private func add(_ title: String, _ action: Selector) -> NSMenuItem {
-        let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+    private func add(_ title: String, _ action: Selector, keyEquivalent: String = "") -> NSMenuItem {
+        let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: keyEquivalent)
         entry.target = self
         return entry
     }

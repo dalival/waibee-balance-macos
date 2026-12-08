@@ -39,6 +39,8 @@ After a network error, an exclamation mark flags the last known balance.
 The menu shows the error and the last successful update in local time.
 For example, it shows `Updated at 11:34` today or `Updated at Nov 28, 19:22` for an earlier date.
 
+While the menu is open, press ⌘R to fetch the balance or ⌘Q to quit Waibee Balance.
+
 The app sends two requests to `https://app.waibee.com/api/v1/`.
 
 1. `GET users/me` reads the user and active group IDs.
