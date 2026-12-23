@@ -17,6 +17,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private var refreshItem: NSMenuItem!
     private var timer: Timer?
+    private var signIn: SignIn?
     private var account: BalanceAPI?
     private var savedCookies: [SessionCookie] = []
     private var request: Task<Void, Never>?
@@ -47,7 +48,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         schedule()
         refresh()
         if account == nil && message == nil {
-            DispatchQueue.main.async { self.connect() }
+            DispatchQueue.main.async { self.openSignIn() }
         }
     }
 
@@ -77,6 +78,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             choice.tag = minutes
             choice.target = self
         }
+        add("Sign In...", #selector(openSignIn))
         add("Connect session...", #selector(connect))
         menu.addItem(.separator())
         add("Uninstall app", #selector(uninstall))
@@ -186,7 +188,21 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.setAccessibilityHelp(help)
     }
 
+    @objc private func openSignIn() {
+        guard NSApp.modalWindow == nil else { return }
+        activate()
+        if signIn == nil {
+            signIn = SignIn { [weak self] cookies in
+                guard let self else { return }
+                self.signIn = nil
+                if let cookies { self.fetch(BalanceAPI(cookies: cookies), connecting: true) }
+            }
+        }
+        signIn?.show()
+    }
+
     @objc private func connect() {
+        if signIn != nil { openSignIn(); return }
         guard NSApp.modalWindow == nil else { return }
         let alert = NSAlert()
         alert.messageText = "Connect your Waibee session"

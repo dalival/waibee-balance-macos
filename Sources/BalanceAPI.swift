@@ -6,7 +6,7 @@ enum BalanceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .signIn: return "Your Waibee session has expired. Connect your session again."
+        case .signIn: return "Your Waibee session has expired. Sign in again."
         case .forbidden: return "Waibee denied access to your personal balance."
         case .noGroup: return "Select an active group in your Waibee account."
         case .invalidReply: return "Waibee returned an unexpected response."

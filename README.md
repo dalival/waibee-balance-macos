@@ -19,8 +19,13 @@ The app and the disk image use the [official Waibee icon](https://waibee.com/fav
 
 ## Connect a session
 
-1. On first launch, the connection dialog opens automatically.
-   You can reopen it from the menu with **Connect session...**.
+Choose **Sign In...** and select Microsoft on the Waibee page. The sign-in window also opens on first launch.
+Complete sign-in in this temporary WebKit window. Waibee Balance checks the personal balance before saving
+the Waibee session in Keychain. Closing the window cancels sign-in. When the session expires, choose **Sign In...** again.
+
+If your organization requires a separate browser, use the manual option.
+
+1. Close the sign-in window and select **Connect session...**.
 2. Click **Open API profile in browser** and use the browser profile signed in to [Waibee](https://chat.waibee.com/chat).
 3. In Chrome, open DevTools (⌥⌘I), select **Network** and reload the page (⌘R).
 4. Select the **me** request and open **Headers → Request Headers**.
