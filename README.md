@@ -1,7 +1,7 @@
 # Waibee Balance
 
 Waibee Balance shows the personal balance for your active Waibee group in the macOS menu bar.
-It requires macOS 13 or later and uses AppKit, Foundation and Security.
+It requires macOS 13 or later and uses AppKit, WebKit, Foundation and Security.
 
 ## Install
 
@@ -32,6 +32,9 @@ Click the balance and open **Autofetch**. The default is **5 min**.
 Choose **1 min**, **5 min**, **15 min**, **30 min**, **1 hour** or **Off**.
 The app also fetches at startup and when you choose **Fetch**.
 For temporary network failures and HTTP 5xx responses, the app retries once after five seconds.
+For HTTP 429 or 503, a longer Retry-After pauses requests, including manual refresh and sign-in.
+If Waibee rotates session cookies before a balance request fails, the app saves them in Keychain.
+When Waibee returns HTTP 401, the app removes the expired session.
 At the one-minute interval, an exclamation mark flags the last known balance after five consecutive failed refreshes.
 At other intervals, it appears after one failed refresh. A retry counts as part of the same refresh.
 The menu shows the error and the last successful update in local time.

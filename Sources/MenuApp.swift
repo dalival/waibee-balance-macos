@@ -18,7 +18,9 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let errorLine = NSMenuItem()
     private var item: NSStatusItem!
     private var refreshItem: NSMenuItem!
+    private var signInItem: NSMenuItem!
     private var timer: Timer?
+    private var retryAt = Date.distantPast
     private var signIn: SignIn?
     private var account: BalanceAPI?
     private var savedCookies: [SessionCookie] = []
@@ -80,7 +82,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             choice.tag = minutes
             choice.target = self
         }
-        add("Sign In...", #selector(openSignIn))
+        signInItem = add("Sign In...", #selector(openSignIn))
         menu.addItem(.separator())
         add("Uninstall app", #selector(uninstall))
         add("Quit Waibee Balance", #selector(quit), keyEquivalent: "q")
@@ -113,27 +115,33 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let timer = Timer(timeInterval: Double(selected * 60), target: self,
                           selector: #selector(refresh), userInfo: nil, repeats: true)
         timer.tolerance = min(timer.timeInterval / 10, 30)
+        timer.fireDate = max(timer.fireDate, retryAt)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
 
     @objc private func refresh() {
-        guard let account, request == nil else { return }
+        guard let account, signIn == nil, request == nil, Date() >= retryAt else { return }
         fetch(account, connecting: false)
     }
 
+    private func saveCookies(_ cookies: [SessionCookie]) throws {
+        guard cookies != savedCookies else { return }
+        try SessionStore.save(cookies)
+        savedCookies = cookies
+    }
+
     private func fetch(_ client: BalanceAPI, connecting: Bool) {
-        request?.cancel()
+        guard request == nil, Date() >= retryAt else { return }
         request = Task {
             var connectionError: Error?
             do {
                 let result = try await client.personalBalance()
                 try Task.checkCancellation()
                 let cookies = client.cookies
-                if connecting || cookies != savedCookies {
-                    try SessionStore.save(cookies)
-                    savedCookies = cookies
-                }
+                guard !cookies.isEmpty else { throw BalanceError.signIn }
+                try saveCookies(cookies)
+                retryAt = .distantPast
                 account = client
                 lastBalance = result.display
                 updated = Date()
@@ -143,16 +151,29 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } catch {
                 guard !Task.isCancelled else { return }
                 message = errorMessage(error)
+                if case BalanceError.http(_, let deadline?) = error {
+                    retryAt = deadline
+                    if let timer { timer.fireDate = max(timer.fireDate, deadline) }
+                }
                 if connecting {
                     connectionError = error
                 } else {
                     consecutiveFailures += 1
-                }
-                if !connecting, case BalanceError.signIn = error {
-                    account = nil
-                    updated = nil
-                    lastBalance = nil
-                    schedule()
+                    do {
+                        let cookies = client.cookies
+                        if cookies.isEmpty || (error as? BalanceError)?.isExpired == true {
+                            message = BalanceError.signIn.errorDescription
+                            account = nil
+                            savedCookies = []
+                            updated = nil
+                            lastBalance = nil
+                            schedule()
+                            try SessionStore.delete()
+                        } else if !(error is StoreError) {
+                            // The profile can rotate cookies before the balance request fails.
+                            try saveCookies(cookies)
+                        }
+                    } catch { message = errorMessage(error) }
                 }
             }
             request = nil
@@ -191,14 +212,15 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         errorLine.title = message ?? ""
         errorLine.isHidden = message == nil
-        refreshItem.isEnabled = account != nil && request == nil
+        signInItem.isEnabled = request == nil && Date() >= retryAt
+        refreshItem.isEnabled = account != nil && signIn == nil && signInItem.isEnabled
         item.button?.setAccessibilityLabel("Waibee · \(item.button?.title ?? title)")
         let help = ["Waibee · Personal Balance", statusLine.title, message].compactMap { $0 }.joined(separator: "\n")
         item.button?.setAccessibilityHelp(help)
     }
 
     @objc private func openSignIn() {
-        guard NSApp.modalWindow == nil else { return }
+        guard NSApp.modalWindow == nil, request == nil, Date() >= retryAt else { return }
         activate()
         if signIn == nil {
             signIn = SignIn { [weak self] cookies in

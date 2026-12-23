@@ -2,7 +2,12 @@ import Foundation
 
 enum BalanceError: LocalizedError {
     case signIn, forbidden, noGroup, invalidReply
-    case http(Int)
+    case http(Int, retryAfter: Date?)
+
+    var isExpired: Bool {
+        if case .signIn = self { return true }
+        return false
+    }
 
     var errorDescription: String? {
         switch self {
@@ -10,7 +15,7 @@ enum BalanceError: LocalizedError {
         case .forbidden: return "Waibee denied access to your personal balance."
         case .noGroup: return "Select an active group in your Waibee account."
         case .invalidReply: return "Waibee returned an unexpected response."
-        case .http(let code): return "Waibee returned HTTP \(code)."
+        case .http(let code, _): return "Waibee returned HTTP \(code)."
         }
     }
 }
@@ -89,14 +94,16 @@ final class BalanceAPI {
     func personalBalance() async throws -> Balance {
         do {
             return try await fetchBalance()
-        } catch where Self.isTransient(error) {
+        } catch where Self.isTransient(error) && !cookies.isEmpty {
             try await Task.sleep(for: .seconds(5))
             return try await fetchBalance()
         }
     }
 
     private static func isTransient(_ error: Error) -> Bool {
-        if case BalanceError.http(let status) = error { return (500...599).contains(status) }
+        if case BalanceError.http(let status, let deadline) = error {
+            return (500...599).contains(status) && (deadline?.timeIntervalSinceNow ?? 0) <= 5
+        }
         guard let networkError = error as? URLError else { return false }
         switch networkError.code {
         case .timedOut, .networkConnectionLost, .notConnectedToInternet,
@@ -105,6 +112,18 @@ final class BalanceAPI {
         default:
             return false
         }
+    }
+
+    static func retryAfter(_ response: HTTPURLResponse, now: Date = Date()) -> Date? {
+        guard [429, 503].contains(response.statusCode),
+              let value = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces)
+        else { return nil }
+        if let seconds = UInt32(value) { return now.addingTimeInterval(Double(seconds)) }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(secondsFromGMT: 0)
+        format.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        return format.date(from: value)
     }
 
     private func fetchBalance() async throws -> Balance {
@@ -132,9 +151,9 @@ final class BalanceAPI {
             guard let result = try? JSONDecoder().decode(T.self, from: data)
             else { throw BalanceError.invalidReply }
             return result
-        case 300..<400, 401: throw BalanceError.signIn
+        case 401: throw BalanceError.signIn
         case 403: throw BalanceError.forbidden
-        default: throw BalanceError.http(http.statusCode)
+        default: throw BalanceError.http(http.statusCode, retryAfter: Self.retryAfter(http))
         }
     }
 }
