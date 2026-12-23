@@ -11,7 +11,7 @@ final class SignIn: NSObject, NSWindowDelegate, WKNavigationDelegate {
     init(completion: @escaping ([SessionCookie]?) -> Void) {
         self.completion = completion
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = .default()
         webView = WKWebView(frame: .zero, configuration: config)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 700),
                           styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -22,7 +22,25 @@ final class SignIn: NSObject, NSWindowDelegate, WKNavigationDelegate {
         window.contentView = webView
         window.center()
         webView.navigationDelegate = self
-        webView.load(URLRequest(url: URL(string: "https://chat.waibee.com/")!))
+        // Start a fresh Waibee login without signing out of the identity provider.
+        let store = config.websiteDataStore
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        store.fetchDataRecords(ofTypes: types) { [weak self] records in
+            guard self != nil else { return }
+            let waibee = records.filter { $0.displayName == "waibee.com" || $0.displayName.hasSuffix(".waibee.com") }
+            store.removeData(ofTypes: types, for: waibee) { [weak self] in
+                self?.webView.load(URLRequest(url: URL(string: "https://chat.waibee.com/")!))
+            }
+        }
+    }
+
+    static func clearWebsiteData(completion: @escaping @MainActor @Sendable () -> Void) {
+        WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+                                                modifiedSince: .distantPast, completionHandler: completion)
+    }
+
+    func close() {
+        window.close()
     }
 
     func show() {

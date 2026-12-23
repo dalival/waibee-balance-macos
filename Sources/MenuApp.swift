@@ -270,7 +270,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func uninstall() {
         let alert = NSAlert()
         alert.messageText = "Uninstall Waibee Balance?"
-        alert.informativeText = "This will delete the saved session and settings from this Mac and move Waibee Balance to the Bin."
+        alert.informativeText = "This will delete the saved session, sign-in browser data and settings from this Mac and move Waibee Balance to the Bin."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Uninstall")
         activate()
@@ -278,6 +278,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         request?.cancel()
         request = nil
         timer?.invalidate()
+        item.menu = nil
+        signIn?.close()
+        SignIn.clearWebsiteData { self.finishUninstall() }
+    }
+
+    private func finishUninstall() {
         do {
             try SessionStore.delete()
             savedCookies = []
@@ -289,13 +295,14 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let files = FileManager.default
             let library = try files.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
             for path in ["Application Support/\(id)", "Preferences/\(id).plist", "Caches/\(id)",
-                         "HTTPStorages/\(id)", "Saved Application State/\(id).savedState"] {
+                         "WebKit/\(id)", "HTTPStorages/\(id)", "Saved Application State/\(id).savedState"] {
                 let url = library.appendingPathComponent(path)
                 if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
             }
             try files.trashItem(at: bundle.bundleURL, resultingItemURL: nil)
             quit()
         } catch {
+            item.menu = menu
             message = errorMessage(error)
             schedule()
             render()

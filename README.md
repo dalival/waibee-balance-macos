@@ -20,7 +20,8 @@ The app and the disk image use the [official Waibee icon](https://waibee.com/fav
 ## Connect a session
 
 Choose **Sign In...** and select Microsoft on the Waibee page. The sign-in window also opens on first launch.
-Complete sign-in in this temporary WebKit window. Waibee Balance checks the personal balance before saving
+The built-in browser keeps its own sign-in data between launches, separate from Chrome.
+Each sign-in starts a fresh Waibee session. Microsoft may remember your account and may require MFA again. Waibee Balance checks the personal balance before saving
 the Waibee session in Keychain. Closing the window cancels sign-in. When the session expires, choose **Sign In...** again.
 
 If your organization requires a separate browser, use the manual option.
@@ -57,5 +58,5 @@ The CLI key authenticates with Waibee Router but returned HTTP 401 from `users/m
 ## Uninstall
 
 Choose **Uninstall app** and confirm.
-The app removes its Keychain entry, settings and caches, then moves itself to the Bin.
+The app removes its Keychain entry, built-in browser data, settings and caches, then moves itself to the Bin.
 The source repository can be removed separately.
