@@ -53,7 +53,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func configureMenus() {
-        // A menu-bar app still needs a responder-chain Edit menu for standard paste in the secure field.
+        // A menu-bar app still needs a responder-chain Edit menu for editing sign-in fields in WebKit.
         let main = NSMenu()
         main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = NSMenu()
         let edit = NSMenu(title: "Edit")
@@ -79,7 +79,6 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             choice.target = self
         }
         add("Sign In...", #selector(openSignIn))
-        add("Connect session...", #selector(connect))
         menu.addItem(.separator())
         add("Uninstall app", #selector(uninstall))
         add("Quit Waibee Balance", #selector(quit), keyEquivalent: "q")
@@ -178,7 +177,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if let updated {
             statusLine.title = Self.updatedAtText(updated)
         } else {
-            statusLine.title = account == nil ? "Connect your Waibee session" : "Waibee personal balance"
+            statusLine.title = account == nil ? "Sign in to Waibee" : "Waibee personal balance"
         }
         errorLine.title = message ?? ""
         errorLine.isHidden = message == nil
@@ -199,45 +198,6 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         signIn?.show()
-    }
-
-    @objc private func connect() {
-        if signIn != nil { openSignIn(); return }
-        guard NSApp.modalWindow == nil else { return }
-        let alert = NSAlert()
-        alert.messageText = "Connect your Waibee session"
-        alert.informativeText = "Open the API profile in Chrome. In DevTools, open Network and reload the page. Select the me request, copy the Cookie value under Request Headers, and paste it below."
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 330, height: 24))
-        field.placeholderString = "Cookie for app.waibee.com"
-        field.setAccessibilityLabel("Cookie for app.waibee.com")
-        let link = NSButton(title: "Open API profile in browser", target: self, action: #selector(openProfile))
-        link.bezelStyle = .rounded
-        let stack = NSStackView(views: [field, link])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        field.widthAnchor.constraint(equalToConstant: 330).isActive = true
-        stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
-        alert.accessoryView = stack
-        alert.addButton(withTitle: "Connect")
-        alert.addButton(withTitle: "Cancel")
-        alert.window.initialFirstResponder = field
-        activate()
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        do {
-            let cookies = try SessionCookie.fromHeader(field.stringValue)
-            field.stringValue = ""
-            fetch(BalanceAPI(cookies: cookies), connecting: true)
-        } catch {
-            field.stringValue = ""
-            message = errorMessage(error)
-            render()
-            showError(error)
-        }
-    }
-
-    @objc private func openProfile() {
-        NSWorkspace.shared.open(BalanceAPI.profileURL)
     }
 
     private func activate() {

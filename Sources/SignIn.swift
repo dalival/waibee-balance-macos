@@ -114,7 +114,7 @@ final class SignIn: NSObject, NSWindowDelegate, WKNavigationDelegate {
         guard window.attachedSheet == nil else { return }
         let alert = NSAlert()
         alert.messageText = "Could not complete sign-in"
-        alert.informativeText = "Try again or use Connect session… from the menu to connect manually."
+        alert.informativeText = "Choose Sign In... from the menu to try again."
         alert.beginSheetModal(for: window) { [weak self] _ in self?.window.close() }
     }
 }

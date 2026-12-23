@@ -17,24 +17,14 @@ Run `./build.sh --dmg` to build a disk image for Apple silicon and Intel Macs.
 Open the image and drag Waibee Balance into Applications.
 The app and the disk image use the [official Waibee icon](https://waibee.com/favicon/favicon.svg).
 
-## Connect a session
+## Sign in
 
 Choose **Sign In...** and select Microsoft on the Waibee page. The sign-in window also opens on first launch.
 The built-in browser keeps its own sign-in data between launches, separate from Chrome.
-Each sign-in starts a fresh Waibee session. Microsoft may remember your account and may require MFA again. Waibee Balance checks the personal balance before saving
-the Waibee session in Keychain. Closing the window cancels sign-in. When the session expires, choose **Sign In...** again.
+Each sign-in starts a fresh Waibee session. Microsoft may remember your account and may require MFA again.
 
-If your organization requires a separate browser, use the manual option.
-
-1. Close the sign-in window and select **Connect session...**.
-2. Click **Open API profile in browser** and use the browser profile signed in to [Waibee](https://chat.waibee.com/chat).
-3. In Chrome, open DevTools (⌥⌘I), select **Network** and reload the page (⌘R).
-4. Select the **me** request and open **Headers → Request Headers**.
-   Right-click the **Cookie** value and choose **Copy value**.
-5. Paste the value into the secure field and click **Connect**.
-
-After a successful fetch, the app saves the session in the local macOS Keychain.
-You can close the browser and reconnect when the session expires.
+Waibee Balance checks the personal balance before saving the Waibee session in Keychain.
+Closing the window cancels sign-in. When the session expires, choose **Sign In...** again.
 
 ## Fetch a balance
 
