@@ -6,7 +6,7 @@ enum BalanceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .signIn: return "Your Waibee session has expired. Connect your session again."
+        case .signIn: return "Your Waibee session has expired. Sign in again."
         case .forbidden: return "Waibee denied access to your personal balance."
         case .noGroup: return "Select an active group in your Waibee account."
         case .invalidReply: return "Waibee returned an unexpected response."
@@ -87,6 +87,27 @@ final class BalanceAPI {
     }
 
     func personalBalance() async throws -> Balance {
+        do {
+            return try await fetchBalance()
+        } catch where Self.isTransient(error) {
+            try await Task.sleep(for: .seconds(5))
+            return try await fetchBalance()
+        }
+    }
+
+    private static func isTransient(_ error: Error) -> Bool {
+        if case BalanceError.http(let status) = error { return (500...599).contains(status) }
+        guard let networkError = error as? URLError else { return false }
+        switch networkError.code {
+        case .timedOut, .networkConnectionLost, .notConnectedToInternet,
+             .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func fetchBalance() async throws -> Balance {
         struct Profile: Decodable {
             let id: UUID
             let active_group_id: UUID?

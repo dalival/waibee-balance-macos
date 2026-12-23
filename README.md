@@ -17,25 +17,23 @@ Run `./build.sh --dmg` to build a disk image for Apple silicon and Intel Macs.
 Open the image and drag Waibee Balance into Applications.
 The app and the disk image use the [official Waibee icon](https://waibee.com/favicon/favicon.svg).
 
-## Connect a session
+## Sign in
 
-1. On first launch, the connection dialog opens automatically.
-   You can reopen it from the menu with **Connect session...**.
-2. Click **Open API profile in browser** and use the browser profile signed in to [Waibee](https://chat.waibee.com/chat).
-3. In Chrome, open DevTools (⌥⌘I), select **Network** and reload the page (⌘R).
-4. Select the **me** request and open **Headers → Request Headers**.
-   Right-click the **Cookie** value and choose **Copy value**.
-5. Paste the value into the secure field and click **Connect**.
+Choose **Sign In...** and select Microsoft on the Waibee page. The sign-in window also opens on first launch.
+The built-in browser keeps its own sign-in data between launches, separate from Chrome.
+Each sign-in starts a fresh Waibee session. Microsoft may remember your account and may require MFA again.
 
-After a successful fetch, the app saves the session in the local macOS Keychain.
-You can close the browser and reconnect when the session expires.
+Waibee Balance checks the personal balance before saving the Waibee session in Keychain.
+Closing the window cancels sign-in. When the session expires, choose **Sign In...** again.
 
 ## Fetch a balance
 
 Click the balance and open **Autofetch**. The default is **5 min**.
 Choose **1 min**, **5 min**, **15 min**, **30 min**, **1 hour** or **Off**.
 The app also fetches at startup and when you choose **Fetch**.
-After a network error, an exclamation mark flags the last known balance.
+For temporary network failures and HTTP 5xx responses, the app retries once after five seconds.
+At the one-minute interval, an exclamation mark flags the last known balance after five consecutive failed refreshes.
+At other intervals, it appears after one failed refresh. A retry counts as part of the same refresh.
 The menu shows the error and the last successful update in local time.
 For example, it shows `Updated at 11:34` today or `Updated at Nov 28, 19:22` for an earlier date.
 
@@ -52,5 +50,5 @@ The CLI key authenticates with Waibee Router but returned HTTP 401 from `users/m
 ## Uninstall
 
 Choose **Uninstall app** and confirm.
-The app removes its Keychain entry, settings and caches, then moves itself to the Bin.
+The app removes its Keychain entry, built-in browser data, settings and caches, then moves itself to the Bin.
 The source repository can be removed separately.

@@ -4,6 +4,8 @@ import AppKit
 @MainActor
 final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let intervals = [1, 5, 15, 30, 60, 0]
+    private let failureThresholdsByMinutes = [1: 5]
+    private var consecutiveFailures = 0
     private var minutes = 5
     private var intervalFile: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -17,6 +19,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private var refreshItem: NSMenuItem!
     private var timer: Timer?
+    private var signIn: SignIn?
     private var account: BalanceAPI?
     private var savedCookies: [SessionCookie] = []
     private var request: Task<Void, Never>?
@@ -47,12 +50,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         schedule()
         refresh()
         if account == nil && message == nil {
-            DispatchQueue.main.async { self.connect() }
+            DispatchQueue.main.async { self.openSignIn() }
         }
     }
 
     private func configureMenus() {
-        // A menu-bar app still needs a responder-chain Edit menu for standard paste in the secure field.
+        // A menu-bar app still needs a responder-chain Edit menu for editing sign-in fields in WebKit.
         let main = NSMenu()
         main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = NSMenu()
         let edit = NSMenu(title: "Edit")
@@ -77,7 +80,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             choice.tag = minutes
             choice.target = self
         }
-        add("Connect session...", #selector(connect))
+        add("Sign In...", #selector(openSignIn))
         menu.addItem(.separator())
         add("Uninstall app", #selector(uninstall))
         add("Quit Waibee Balance", #selector(quit), keyEquivalent: "q")
@@ -97,6 +100,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try String(sender.tag).write(to: intervalFile, atomically: true, encoding: .utf8)
             minutes = sender.tag
             schedule()
+            render()
         } catch { showError(error) }
     }
 
@@ -133,12 +137,17 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 account = client
                 lastBalance = result.display
                 updated = Date()
+                consecutiveFailures = 0
                 message = nil
                 if connecting { schedule() }
             } catch {
                 guard !Task.isCancelled else { return }
                 message = errorMessage(error)
-                if connecting { connectionError = error }
+                if connecting {
+                    connectionError = error
+                } else {
+                    consecutiveFailures += 1
+                }
                 if !connecting, case BalanceError.signIn = error {
                     account = nil
                     updated = nil
@@ -170,13 +179,15 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func render() {
         let title = lastBalance ?? "Waibee"
-        item.button?.title = message == nil || lastBalance == nil ? title : "\(title) !"
+        let threshold = failureThresholdsByMinutes[minutes] ?? 1
+        let stale = lastBalance != nil && consecutiveFailures >= threshold
+        item.button?.title = stale ? "\(title) !" : title
         if request != nil {
             statusLine.title = "Fetching balance..."
         } else if let updated {
             statusLine.title = Self.updatedAtText(updated)
         } else {
-            statusLine.title = account == nil ? "Connect your Waibee session" : "Waibee personal balance"
+            statusLine.title = account == nil ? "Sign in to Waibee" : "Waibee personal balance"
         }
         errorLine.title = message ?? ""
         errorLine.isHidden = message == nil
@@ -186,42 +197,17 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.setAccessibilityHelp(help)
     }
 
-    @objc private func connect() {
+    @objc private func openSignIn() {
         guard NSApp.modalWindow == nil else { return }
-        let alert = NSAlert()
-        alert.messageText = "Connect your Waibee session"
-        alert.informativeText = "Open the API profile in Chrome. In DevTools, open Network and reload the page. Select the me request, copy the Cookie value under Request Headers, and paste it below."
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 330, height: 24))
-        field.placeholderString = "Cookie for app.waibee.com"
-        field.setAccessibilityLabel("Cookie for app.waibee.com")
-        let link = NSButton(title: "Open API profile in browser", target: self, action: #selector(openProfile))
-        link.bezelStyle = .rounded
-        let stack = NSStackView(views: [field, link])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        field.widthAnchor.constraint(equalToConstant: 330).isActive = true
-        stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
-        alert.accessoryView = stack
-        alert.addButton(withTitle: "Connect")
-        alert.addButton(withTitle: "Cancel")
-        alert.window.initialFirstResponder = field
         activate()
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        do {
-            let cookies = try SessionCookie.fromHeader(field.stringValue)
-            field.stringValue = ""
-            fetch(BalanceAPI(cookies: cookies), connecting: true)
-        } catch {
-            field.stringValue = ""
-            message = errorMessage(error)
-            render()
-            showError(error)
+        if signIn == nil {
+            signIn = SignIn { [weak self] cookies in
+                guard let self else { return }
+                self.signIn = nil
+                if let cookies { self.fetch(BalanceAPI(cookies: cookies), connecting: true) }
+            }
         }
-    }
-
-    @objc private func openProfile() {
-        NSWorkspace.shared.open(BalanceAPI.profileURL)
+        signIn?.show()
     }
 
     private func activate() {
@@ -254,7 +240,7 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func uninstall() {
         let alert = NSAlert()
         alert.messageText = "Uninstall Waibee Balance?"
-        alert.informativeText = "This will delete the saved session and settings from this Mac and move Waibee Balance to the Bin."
+        alert.informativeText = "This will delete the saved session, sign-in browser data and settings from this Mac and move Waibee Balance to the Bin."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Uninstall")
         activate()
@@ -262,6 +248,12 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         request?.cancel()
         request = nil
         timer?.invalidate()
+        item.menu = nil
+        signIn?.close()
+        SignIn.clearWebsiteData { self.finishUninstall() }
+    }
+
+    private func finishUninstall() {
         do {
             try SessionStore.delete()
             savedCookies = []
@@ -273,13 +265,14 @@ final class MenuApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let files = FileManager.default
             let library = try files.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
             for path in ["Application Support/\(id)", "Preferences/\(id).plist", "Caches/\(id)",
-                         "HTTPStorages/\(id)", "Saved Application State/\(id).savedState"] {
+                         "WebKit/\(id)", "HTTPStorages/\(id)", "Saved Application State/\(id).savedState"] {
                 let url = library.appendingPathComponent(path)
                 if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
             }
             try files.trashItem(at: bundle.bundleURL, resultingItemURL: nil)
             quit()
         } catch {
+            item.menu = menu
             message = errorMessage(error)
             schedule()
             render()

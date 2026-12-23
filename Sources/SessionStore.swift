@@ -7,17 +7,13 @@ struct SessionCookie: Codable, Equatable {
     let path: String
     let expires: Date?
 
-    private init(name: String, value: String, path: String = "/", expires: Date? = nil) {
-        self.name = name
-        self.value = value
-        self.path = path
-        self.expires = expires
-    }
-
     init?(_ cookie: HTTPCookie) {
         let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
         guard domain == "app.waibee.com" || domain == "waibee.com" else { return nil }
-        self.init(name: cookie.name, value: cookie.value, path: cookie.path, expires: cookie.expiresDate)
+        name = cookie.name
+        value = cookie.value
+        path = cookie.path
+        expires = cookie.expiresDate
     }
 
     var httpCookie: HTTPCookie? {
@@ -28,32 +24,12 @@ struct SessionCookie: Codable, Equatable {
         if let expires { properties[.expires] = expires }
         return HTTPCookie(properties: properties)
     }
-
-    static func fromHeader(_ input: String) throws -> [SessionCookie] {
-        var header = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if header.lowercased().hasPrefix("cookie:") { header.removeFirst(7) }
-        guard !header.isEmpty, header.utf8.count <= 32_768,
-              header.rangeOfCharacter(from: .controlCharacters) == nil else { throw StoreError.badInput }
-        let names = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'*+-.^_|\u{60}~")
-        return try header.components(separatedBy: ";").map { part in
-            let pair = part.trimmingCharacters(in: .whitespaces)
-            guard let equal = pair.firstIndex(of: "=") else { throw StoreError.badInput }
-            let name = String(pair[..<equal])
-            let value = String(pair[pair.index(after: equal)...])
-            guard !name.isEmpty, name.unicodeScalars.allSatisfy(names.contains),
-                  value.utf8.allSatisfy({ (33...126).contains($0) })
-            else { throw StoreError.badInput }
-            return SessionCookie(name: name, value: value)
-        }
-    }
 }
 
 enum StoreError: LocalizedError {
-    case badInput
     case keychain(OSStatus)
     var errorDescription: String? {
         switch self {
-        case .badInput: return "Paste the Cookie header value from the request to app.waibee.com."
         case .keychain(let status): return "Keychain returned error \(status)."
         }
     }
